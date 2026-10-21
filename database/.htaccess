@@ -1,0 +1,2 @@
+# Impide descargar la base de datos desde el navegador (Apache)
+Require all denied

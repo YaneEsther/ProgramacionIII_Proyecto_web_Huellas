@@ -1,37 +1,28 @@
 <?php
-// index.php
-session_start(); // Habilita leer los datos de sesión en la página de inicio
-require_once 'config/conexion.php';
+require __DIR__ . '/app/bootstrap.php';
 
-// Paginación de 5 en 5 (Unidad 5)
-$por_pagina = 5;
-$pagina_actual = isset($_GET['pagina']) ? (int)$_GET['pagina'] : 1;
-if ($pagina_actual < 1) $pagina_actual = 1;
-$offset = ($pagina_actual - 1) * $por_pagina;
-
-try {
-    // Estadísticas con COUNT (Unidad 5)
-    $total_mascotas = $db->query("SELECT COUNT(*) FROM mascotas")->fetchColumn();
-    $total_categorias = $db->query("SELECT COUNT(*) FROM categorias")->fetchColumn();
-    $total_adoptadas = $db->query("SELECT COUNT(*) FROM mascotas WHERE estado = 'adoptada'")->fetchColumn();
-
-    // Consulta con JOIN (Unidad 5) usando Sentencias Preparadas (Unidad 4)
-    $sql = "SELECT m.*, c.nombre AS categoria_nombre, u.nombre AS usuario_nombre 
-            FROM mascotas m
-            JOIN categorias c ON m.categoria_id = c.id
-            JOIN usuarios u ON m.usuario_id = u.id
-            LIMIT :limit OFFSET :offset";
-            
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':limit', $por_pagina, PDO::PARAM_INT);
-    $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
-    $stmt->execute();
-    $mascotas = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    
-    $total_paginas = ceil($total_mascotas / $por_pagina);
-} catch (PDOException $e) {
-    die("Error al consultar datos: " . $e->getMessage());
+// Pedir adopción (requiere sesión). Se procesa por POST con token CSRF.
+if (es_post() && post('accion') === 'solicitar') {
+    csrf_validar();
+    $u = requiere_login();
+    $error = Solicitud::crear((int)post('mascota_id'), $u, post('mensaje'));
+    $error === null
+        ? flash('success', '¡Solicitud enviada! El equipo de Huellas la revisará pronto.')
+        : flash('warning', $error);
+    redirigir('index.php');
 }
 
-// Carga la interfaz visual (Vista del MVC)
-include 'vistas/inicio.view.php';
+$cat    = max(0, (int)($_GET['cat'] ?? 0));
+$q      = isset($_GET['q']) && is_string($_GET['q']) ? trim(mb_substr($_GET['q'], 0, 60)) : '';
+$pagina = max(1, (int)($_GET['pagina'] ?? 1));
+
+render('inicio', [
+    'titulo'     => 'Adopta una mascota',
+    'activo'     => 'mascotas',
+    'resumen'    => Mascota::resumen(),
+    'categorias' => Mascota::porCategoria(),
+    'productos'  => (int)escalar('SELECT COUNT(*) FROM productos WHERE activo = 1'),
+    'cat' => $cat, 'q' => $q,
+    'res' => Mascota::catalogo($cat, $q, $pagina),
+    'yo'  => usuario_actual(),
+]);
