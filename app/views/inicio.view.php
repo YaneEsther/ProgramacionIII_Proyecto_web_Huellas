@@ -18,6 +18,7 @@ $qs = function (array $extra) use ($cat, $q) {
         <a href="<?= e(url('admin/index.php')) ?>" class="btn btn-outline-huellas"><i class="fa-solid fa-gauge me-2"></i>Ir al panel</a>
       <?php elseif ($yo): ?>
         <a href="<?= e(url('mi_cuenta.php')) ?>" class="btn btn-outline-huellas"><i class="fa-solid fa-house-user me-2"></i>Mi cuenta</a>
+        <a href="<?= e(url('contacto.php?tipo=publicar_mascota')) ?>" class="btn btn-soft"><i class="fa-solid fa-hand-holding-heart me-2"></i>Quiero publicar una mascota</a>
       <?php else: ?>
         <a href="<?= e(url('registro.php')) ?>" class="btn btn-outline-huellas"><i class="fa-solid fa-user-plus me-2"></i>Crear cuenta</a>
       <?php endif; ?>

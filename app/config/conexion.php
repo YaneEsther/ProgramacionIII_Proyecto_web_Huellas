@@ -14,6 +14,22 @@ function db(): PDO
             $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
             $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
             $pdo->exec('PRAGMA foreign_keys = ON');
+            // Crea la tabla de mensajes si todavía no existe (así no hace falta tocar tu base de datos a mano)
+            $pdo->exec(<<<'SQL'
+CREATE TABLE IF NOT EXISTS mensajes (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario_id     INTEGER NOT NULL REFERENCES usuarios(id),
+    tipo           TEXT NOT NULL CHECK(tipo IN ('publicar_mascota','sugerencia','consulta')),
+    asunto         TEXT NOT NULL,
+    mensaje        TEXT NOT NULL,
+    estado         TEXT NOT NULL DEFAULT 'nuevo' CHECK(estado IN ('nuevo','leido','resuelto')),
+    respuesta      TEXT,
+    respondido_por INTEGER REFERENCES usuarios(id),
+    respondido_en  TIMESTAMP,
+    creado_en      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+)
+SQL
+            );
         } catch (PDOException $e) {
             error_log('Huellas DB: ' . $e->getMessage());
             http_response_code(500);

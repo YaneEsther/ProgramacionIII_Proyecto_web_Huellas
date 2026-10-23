@@ -4,7 +4,7 @@
 </div>
 <?php
 $tarjetas = [['fa-paw', 'Disponibles', $kpi['disponibles']], ['fa-file-signature', 'Solicitudes pendientes', $kpi['pendientes']], ['fa-heart', 'Adopciones', $kpi['adopciones']]];
-if ($admin) { array_push($tarjetas, ['fa-users', 'Usuarios activos', $kpi['usuarios']], ['fa-bag-shopping', 'Pedidos por entregar', $kpi['pedidos']], ['fa-calendar-check', 'Citas pendientes', $kpi['citas']]); }
+if ($admin) { array_push($tarjetas, ['fa-users', 'Usuarios activos', $kpi['usuarios']], ['fa-bag-shopping', 'Pedidos por entregar', $kpi['pedidos']], ['fa-calendar-check', 'Citas pendientes', $kpi['citas']], ['fa-envelope', 'Mensajes nuevos', $kpi['mensajes']]); }
 ?>
 <div class="row g-3 mb-4">
   <?php foreach ($tarjetas as [$ico, $txt, $num]): ?>

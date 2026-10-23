@@ -31,6 +31,7 @@
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
               <li><a class="dropdown-item" href="<?= e(url('mi_cuenta.php')) ?>"><i class="fa-solid fa-house-user me-2"></i>Mi cuenta</a></li>
+              <li><a class="dropdown-item" href="<?= e(url('contacto.php')) ?>"><i class="fa-solid fa-envelope me-2"></i>Mensajes al administrador</a></li>
               <?php if (es_staff()): ?>
                 <li><a class="dropdown-item" href="<?= e(url('admin/index.php')) ?>"><i class="fa-solid fa-gauge me-2"></i>Panel <?= es_admin() ? 'de administración' : 'de editor' ?></a></li>
               <?php endif; ?>
@@ -59,7 +60,7 @@
 <footer class="site-footer">
   <div class="container d-flex flex-wrap justify-content-between gap-3">
     <span><i class="fa-solid fa-paw me-1" style="color:var(--h-orange)"></i> Huellas — Proyecto Final, Lenguaje de Programación III</span>
-    <span class="d-flex gap-3"><a href="<?= e(url('estilos.php')) ?>">Guía de estilo</a><a href="<?= e(url('clinica.php')) ?>">Clínica aliada</a></span>
+    <span class="d-flex gap-3"><a href="<?= e(url('contacto.php')) ?>">Contacto</a><a href="<?= e(url('clinica.php')) ?>">Clínica aliada</a></span>
   </div>
 </footer>
 <?php require __DIR__ . '/_modal_confirmar.php'; require __DIR__ . '/_scripts.php'; ?>

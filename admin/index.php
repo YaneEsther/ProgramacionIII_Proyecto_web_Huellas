@@ -13,6 +13,7 @@ if ($admin) {
         'usuarios'    => (int)escalar('SELECT COUNT(*) FROM usuarios WHERE activo = 1'),
         'pedidos'     => (int)escalar("SELECT COUNT(*) FROM pedidos WHERE estado = 'confirmado'"),
         'citas'       => (int)escalar("SELECT COUNT(*) FROM citas WHERE estado = 'pendiente'"),
+        'mensajes'    => Mensaje::nuevos(),
     ];
     $pendientes = consulta("SELECT s.id, s.nombre_solicitante, s.fecha_solicitud, m.nombre AS mascota
                             FROM solicitudes s JOIN mascotas m ON m.id = s.mascota_id

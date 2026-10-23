@@ -186,7 +186,8 @@ function etiqueta_estado(string $estado): string
     $mapa = ['disponible' => 'tag-ok', 'en_proceso' => 'tag-warn', 'adoptada' => 'tag-muted',
              'pendiente' => 'tag-warn', 'aprobada' => 'tag-ok', 'rechazada' => 'tag-bad',
              'confirmado' => 'tag-ok', 'entregado' => 'tag-ok', 'cancelado' => 'tag-bad',
-             'confirmada' => 'tag-ok', 'completada' => 'tag-muted', 'cancelada' => 'tag-bad'];
+             'confirmada' => 'tag-ok', 'completada' => 'tag-muted', 'cancelada' => 'tag-bad',
+             'nuevo' => 'tag-warn', 'leido' => 'tag-blue', 'resuelto' => 'tag-ok'];
     return $mapa[$estado] ?? 'tag-muted';
 }
 

@@ -23,6 +23,6 @@ session_start();
 
 require_once BASE_PATH . '/app/config/conexion.php';
 require_once BASE_PATH . '/app/helpers.php';
-foreach (['Usuario', 'Mascota', 'Solicitud', 'Tienda', 'Clinica'] as $modelo) {
+foreach (['Usuario', 'Mascota', 'Solicitud', 'Tienda', 'Clinica', 'Mensaje'] as $modelo) {
     require_once BASE_PATH . "/app/models/$modelo.php";
 }
