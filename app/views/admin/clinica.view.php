@@ -12,7 +12,7 @@
           'id' => $s['id'], 'nombre' => $s['nombre'], 'tipo' => $s['tipo'], 'categoria_id' => $s['categoria_id'], 'frecuencia' => $s['frecuencia'],
           'precio_ref' => $s['precio_ref'], 'descripcion' => $s['descripcion']]) ?>><i class="fa-solid fa-pen"></i></button>
         <button class="btn btn-peligro btn-sm js-confirmar" data-bs-toggle="modal" data-bs-target="#modalConfirmar" data-accion="eliminar" data-id="<?= (int)$s['id'] ?>"
-                data-texto="¿Eliminar el servicio «<?= e($s['nombre']) ?>»?" data-boton="Sí, eliminar"><i class="fa-solid fa-trash"></i></button></td></tr>
+                data-texto="¿Eliminar el servicio «<?= e($s['nombre']) ?>»? Dejará de mostrarse, pero queda guardado y puedes restaurarlo desde Auditoría y papelera." data-boton="Sí, eliminar"><i class="fa-solid fa-trash"></i></button></td></tr>
   <?php endforeach; ?>
 </tbody></table></div></div>
 

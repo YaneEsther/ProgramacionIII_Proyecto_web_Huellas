@@ -17,6 +17,7 @@ class Solicitud
                   VALUES (:m, :u, :n, :e, :msg)',
                  [':m' => $mascotaId, ':u' => (int)$usuario['id'], ':n' => $usuario['nombre'],
                   ':e' => $usuario['email'], ':msg' => mb_substr($mensaje, 0, 500)]);
+        Auditoria::registrar('crear', 'solicitud', (int)db()->lastInsertId(), 'Pidió adoptar a «' . $m['nombre'] . '»', null, null, $usuario);
         return null;
     }
 
@@ -38,7 +39,14 @@ class Solicitud
 
     public static function rechazar(int $id): void
     {
-        ejecutar("UPDATE solicitudes SET estado = 'rechazada' WHERE id = :id AND estado = 'pendiente'", [':id' => $id]);
+        $s = self::porId($id);
+        $cambio = ejecutar("UPDATE solicitudes SET estado = 'rechazada' WHERE id = :id AND estado = 'pendiente'", [':id' => $id]);
+        if ($cambio > 0 && $s) {
+            $m = Mascota::porId((int)$s['mascota_id'], true);
+            Auditoria::registrar('rechazar', 'solicitud', $id,
+                'Rechazó la solicitud de ' . $s['nombre_solicitante'] . ' para «' . ($m['nombre'] ?? '#' . $s['mascota_id']) . '»',
+                ['estado' => 'pendiente'], ['estado' => 'rechazada']);
+        }
     }
 
     /** Salida: solicitudes hechas por un usuario (para "Mi cuenta"). */

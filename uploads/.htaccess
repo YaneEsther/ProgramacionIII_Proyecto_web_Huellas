@@ -1,0 +1,5 @@
+# Las fotos subidas solo se muestran: nada de lo que haya aquí puede ejecutarse como programa (Apache 2.4)
+<FilesMatch "\.(php|phtml|phar|php[0-9])$">
+    Require all denied
+</FilesMatch>
+Options -Indexes

@@ -25,6 +25,16 @@ if ($admin) { array_push($tarjetas, ['fa-users', 'Usuarios activos', $kpi['usuar
     <div class="h-card pad mb-3">
       <?php foreach ($porCategoria as $c): ?><div class="d-flex justify-content-between py-1"><span><i class="fa-solid <?= e(icono_categoria($c['nombre'])) ?> me-2" style="color:var(--h-orange)"></i><?= e($c['nombre']) ?></span><span class="tag tag-orange"><?= (int)$c['total'] ?></span></div><?php endforeach; ?>
     </div>
+    <?php if ($actividad): ?>
+      <h2 class="h5">Actividad reciente</h2>
+      <div class="h-card pad mb-3">
+        <?php foreach ($actividad as $a): ?>
+          <div class="py-1 small"><span class="tag <?= e(Auditoria::clase($a['accion'])) ?>"><?= e(Auditoria::ACCIONES[$a['accion']] ?? $a['accion']) ?></span>
+            <?= e($a['descripcion']) ?><div class="text-muted"><?= e($a['usuario_nombre'] ?: 'Sistema') ?> · <?= e(date('d/m/Y H:i', strtotime($a['creado_en']))) ?></div></div>
+        <?php endforeach; ?>
+        <a class="btn btn-soft btn-sm mt-2" href="<?= e(url('admin/auditoria.php')) ?>">Ver toda la auditoría</a>
+      </div>
+    <?php endif; ?>
     <?php if ($porTipo): ?>
       <h2 class="h5">Tienda por tipo</h2>
       <div class="h-card pad">

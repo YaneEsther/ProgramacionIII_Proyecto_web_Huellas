@@ -3,7 +3,7 @@ $vacio = ['accion' => 'crear', 'id' => '', 'nombre' => '', 'categoria_id' => '',
 ?>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
   <div><h1 class="section-title mb-0"><?= $admin ? 'Mascotas' : 'Mis mascotas publicadas' ?></h1>
-    <p class="text-muted mb-0">Las mascotas adoptadas pasan al historial y no se eliminan.</p></div>
+    <p class="text-muted mb-0">Las mascotas adoptadas pasan al historial y no se eliminan. Lo que elimines no se borra de la base de datos: queda en la auditoría del administrador.</p></div>
   <button class="btn btn-huellas js-editar" data-bs-toggle="modal" data-bs-target="#modalMascota"<?= data_f($vacio) ?>><i class="fa-solid fa-plus me-2"></i>Nueva mascota</button>
 </div>
 
@@ -26,7 +26,7 @@ $vacio = ['accion' => 'crear', 'id' => '', 'nombre' => '', 'categoria_id' => '',
             'tamano' => $m['tamano'], 'raza' => $m['raza'], 'estado' => $m['estado'], 'descripcion' => $m['descripcion']]) ?>><i class="fa-solid fa-pen"></i> Editar</button>
           <button class="btn btn-mint btn-sm js-editar" data-bs-toggle="modal" data-bs-target="#modalAdoptar" data-f-id="<?= (int)$m['id'] ?>" data-f-nombre_mascota="<?= e($m['nombre']) ?>"><i class="fa-solid fa-heart"></i> Adoptada</button>
           <button class="btn btn-peligro btn-sm js-confirmar" data-bs-toggle="modal" data-bs-target="#modalConfirmar" data-accion="eliminar" data-id="<?= (int)$m['id'] ?>"
-                  data-texto="¿Eliminar a <?= e($m['nombre']) ?>? Esta acción no se puede deshacer." data-boton="Sí, eliminar"><i class="fa-solid fa-trash"></i></button>
+                  data-texto="¿Eliminar a <?= e($m['nombre']) ?>? Dejará de mostrarse<?= $admin ? '; podrás restaurarla desde Auditoría y papelera.' : '. El administrador conserva el registro.' ?>" data-boton="Sí, eliminar"><i class="fa-solid fa-trash"></i></button>
         <?php endif; ?>
       </td>
     </tr>

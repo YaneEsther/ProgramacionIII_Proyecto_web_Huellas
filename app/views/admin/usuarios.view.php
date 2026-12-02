@@ -31,7 +31,7 @@
           <form method="POST" class="d-inline"><?= csrf_campo() ?><input type="hidden" name="accion" value="activar"><input type="hidden" name="id" value="<?= (int)$f['id'] ?>"><button class="btn btn-mint btn-sm" title="Activar"><i class="fa-solid fa-user-check"></i></button></form>
         <?php endif; ?>
         <button class="btn btn-peligro btn-sm js-confirmar" <?= $protegido ? 'disabled' : '' ?> data-bs-toggle="modal" data-bs-target="#modalConfirmar" data-accion="eliminar" data-id="<?= (int)$f['id'] ?>"
-                data-texto="¿Eliminar la cuenta de <?= e($f['nombre']) ?>? Solo se puede si no tiene historial." data-boton="Sí, eliminar" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
+                data-texto="¿Eliminar la cuenta de <?= e($f['nombre']) ?>? No podrá entrar y desaparece de la lista, pero sus datos se conservan y puedes restaurarla desde Auditoría y papelera." data-boton="Sí, eliminar" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
       </td>
     </tr>
   <?php endforeach; ?>

@@ -79,7 +79,7 @@ function csrf_validar(): void
 // ---------- Autenticación y roles ----------
 /**
  * Salida: usuario en sesión (id, nombre, email, rol) o null.
- * Se revalida contra la BD en cada petición: si el admin desactiva una cuenta, la sesión muere.
+ * Se revalida contra la BD en cada petición: si el admin desactiva o elimina una cuenta, la sesión muere.
  */
 function usuario_actual(): ?array
 {
@@ -87,9 +87,9 @@ function usuario_actual(): ?array
     if ($cargado) { return $u; }
     $cargado = true;
     if (empty($_SESSION['usuario_id'])) { return null; }
-    $fila = consulta_una('SELECT id, nombre, email, rol, activo FROM usuarios WHERE id = :id',
+    $fila = consulta_una('SELECT id, nombre, email, rol, activo, eliminado_en FROM usuarios WHERE id = :id',
                          [':id' => (int)$_SESSION['usuario_id']]);
-    if (!$fila || !(int)$fila['activo']) {
+    if (!$fila || !(int)$fila['activo'] || $fila['eliminado_en'] !== null) {   // desactivada o eliminada: la sesión muere
         unset($_SESSION['usuario_id']);
         return null;
     }
@@ -213,4 +213,28 @@ function data_f(array $valores): string
 function post_raw(string $campo): string
 {
     return isset($_POST[$campo]) && is_string($_POST[$campo]) ? $_POST[$campo] : '';
+}
+
+/** Salida: IP de quien hace la petición (para la auditoría). No se confía en cabeceras X-Forwarded-For. */
+function ip_cliente(): ?string
+{
+    $ip = $_SERVER['REMOTE_ADDR'] ?? null;
+    return is_string($ip) ? mb_substr($ip, 0, 45) : null;
+}
+
+/**
+ * Entrada: texto JSON de la auditoría (o null). Salida: lista de [campo, valor] lista para mostrar.
+ * Los valores se devuelven como texto; quien los imprime debe escaparlos con e().
+ */
+function auditoria_pares(?string $json): array
+{
+    if ($json === null || $json === '') { return []; }
+    $d = json_decode($json, true);
+    if (!is_array($d)) { return [['valor', (string)$json]]; }
+    $pares = [];
+    foreach ($d as $campo => $valor) {
+        if (is_array($valor)) { $valor = json_encode($valor, JSON_UNESCAPED_UNICODE); }
+        $pares[] = [(string)$campo, $valor === null ? '—' : (string)$valor];
+    }
+    return $pares;
 }

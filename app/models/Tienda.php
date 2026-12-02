@@ -41,23 +41,39 @@ class Producto
     public static function guardar(int $id, array $d): ?string
     {
         if ($d['nombre'] === '' || !isset(self::TIPOS[$d['tipo']])) { return 'Revisa el nombre y el tipo.'; }
-        if (!is_numeric($d['precio']) || (float)$d['precio'] < 0 || !ctype_digit((string)$d['stock'])) { return 'Precio o stock no válidos.'; }
+        if (!is_numeric($d['precio']) || (float)$d['precio'] < 0 || (float)$d['precio'] > 99999999 || !ctype_digit((string)$d['stock']) || (int)$d['stock'] > 1000000) { return 'Precio o stock no válidos.'; }
+        if (mb_strlen($d['nombre']) > 120) { return 'El nombre es demasiado largo (máximo 120 caracteres).'; }
         $p = [':n' => $d['nombre'], ':d' => $d['descripcion'], ':t' => $d['tipo'], ':pr' => (float)$d['precio'],
               ':s' => (int)$d['stock'], ':cat' => $d['categoria_id'] ?: null, ':cli' => $d['clinica_id'] ?: null, ':i' => $d['imagen'] ?: null];
+        $campos = ['nombre' => $d['nombre'], 'descripcion' => $d['descripcion'], 'tipo' => $d['tipo'], 'precio' => (float)$d['precio'],
+                   'stock' => (int)$d['stock'], 'categoria_id' => $d['categoria_id'] ?: null, 'clinica_id' => $d['clinica_id'] ?: null];
         if ($id > 0) {
+            $antes = self::porId($id);
+            if (!$antes) { return 'Ese producto no existe.'; }
             $p[':id'] = $id;
             ejecutar('UPDATE productos SET nombre = :n, descripcion = :d, tipo = :t, precio = :pr, stock = :s,
                              categoria_id = :cat, clinica_id = :cli, imagen = COALESCE(:i, imagen) WHERE id = :id', $p);
+            $cambios = Auditoria::diff($antes, $campos, array_keys($campos));
+            if ($cambios) {
+                Auditoria::registrar('editar', 'producto', $id, 'Editó el producto «' . $antes['nombre'] . '»', $cambios[0], $cambios[1]);
+            }
         } else {
             ejecutar('INSERT INTO productos (nombre, descripcion, tipo, precio, stock, categoria_id, clinica_id, imagen)
                       VALUES (:n, :d, :t, :pr, :s, :cat, :cli, :i)', $p);
+            Auditoria::registrar('crear', 'producto', (int)db()->lastInsertId(), 'Creó el producto «' . $d['nombre'] . '»', null, $campos);
         }
         return null;
     }
 
+    /** "Eliminar" un producto = retirarlo de la tienda (activo = 0). No se borra: los pedidos antiguos lo siguen citando. */
     public static function cambiarActivo(int $id, bool $activo): void
     {
+        $p = self::porId($id);
+        if (!$p || (int)$p['activo'] === ($activo ? 1 : 0)) { return; }
         ejecutar('UPDATE productos SET activo = :a WHERE id = :id', [':a' => $activo ? 1 : 0, ':id' => $id]);
+        Auditoria::registrar($activo ? 'restaurar' : 'eliminar', 'producto', $id,
+            ($activo ? 'Volvió a publicar' : 'Retiró de la tienda') . ' el producto «' . $p['nombre'] . '»',
+            ['activo' => (int)$p['activo']], ['activo' => $activo ? 1 : 0]);
     }
 }
 
@@ -100,6 +116,7 @@ class Carrito
         $items = []; $total = 0.0;
         foreach ($st->fetchAll() as $p) {
             $p['cantidad'] = min((int)$carro[$p['id']], (int)$p['stock']);
+            if ($p['cantidad'] < 1) { continue; }          // sin stock: no entra al pedido
             $p['subtotal'] = $p['cantidad'] * (float)$p['precio'];
             $total += $p['subtotal'];
             $items[] = $p;
@@ -130,6 +147,7 @@ class Pedido
                 ejecutar('INSERT INTO pedido_items (pedido_id, producto_id, cantidad, precio_unit) VALUES (:p, :pr, :c, :u)',
                          [':p' => $pedidoId, ':pr' => (int)$it['id'], ':c' => $it['cantidad'], ':u' => (float)$it['precio']]);
             }
+            Auditoria::registrar('crear', 'pedido', $pedidoId, 'Confirmó el pedido #' . $pedidoId . ' por ' . dinero($det['total']) . ' (' . count($det['items']) . ' producto(s))');
             $db->commit();
             Carrito::vaciar();
             return null;
@@ -147,7 +165,7 @@ class Pedido
     {
         return consulta('SELECT p.id, p.total, p.estado, p.creado_en, SUM(i.cantidad) AS articulos
                          FROM pedidos p JOIN pedido_items i ON i.pedido_id = p.id
-                         WHERE p.usuario_id = :u GROUP BY p.id ORDER BY p.id DESC', [':u' => $usuarioId]);
+                         WHERE p.usuario_id = :u GROUP BY p.id, p.total, p.estado, p.creado_en ORDER BY p.id DESC', [':u' => $usuarioId]);
     }
 
     /** Salida: todos los pedidos para el panel (JOIN con usuario). */
@@ -156,13 +174,16 @@ class Pedido
         return consulta('SELECT p.id, p.total, p.estado, p.creado_en, u.nombre AS cliente, SUM(i.cantidad) AS articulos
                          FROM pedidos p JOIN usuarios u ON u.id = p.usuario_id
                          JOIN pedido_items i ON i.pedido_id = p.id
-                         GROUP BY p.id ORDER BY p.id DESC LIMIT 50');
+                         GROUP BY p.id, p.total, p.estado, p.creado_en, u.nombre ORDER BY p.id DESC LIMIT 50');
     }
 
     public static function cambiarEstado(int $id, string $estado): void
     {
         if (in_array($estado, ['confirmado', 'entregado', 'cancelado'], true)) {
+            $antes = escalar('SELECT estado FROM pedidos WHERE id = :id', [':id' => $id]);
+            if ($antes === false || $antes === $estado) { return; }
             ejecutar('UPDATE pedidos SET estado = :e WHERE id = :id', [':e' => $estado, ':id' => $id]);
+            Auditoria::registrar('estado', 'pedido', $id, "Cambió el pedido #$id: $antes → $estado", ['estado' => $antes], ['estado' => $estado]);
         }
     }
 }

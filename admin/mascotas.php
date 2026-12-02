@@ -14,6 +14,7 @@ function datos_mascota(?string &$error): array
     if ($d['nombre'] === '' || mb_strlen($d['nombre']) > 60) { $error = 'El nombre es obligatorio (máximo 60 caracteres).'; }
     elseif (!in_array($d['categoria_id'], $cats, true))       { $error = 'Elige una categoría válida.'; }
     elseif (!in_array($d['tamano'], ['pequeño', 'mediano', 'grande'], true)) { $error = 'Elige un tamaño válido.'; }
+    elseif (mb_strlen($d['raza']) > 100 || mb_strlen($d['edad']) > 50 || mb_strlen($d['descripcion']) > 400) { $error = 'La raza (máx. 100), la edad (máx. 50) o la descripción (máx. 400) son demasiado largas.'; }
     else { $d['imagen'] = guardar_imagen('foto', $error); }
     return $d;
 }

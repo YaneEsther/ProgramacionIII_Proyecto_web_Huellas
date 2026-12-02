@@ -17,11 +17,12 @@ class Mensaje
         if (!isset(self::TIPOS[$tipo])) { return 'Elige el motivo del mensaje.'; }
         if (mb_strlen($asunto) < 3 || mb_strlen($asunto) > 100) { return 'El asunto debe tener entre 3 y 100 caracteres.'; }
         if (mb_strlen($texto) < 10 || mb_strlen($texto) > 1000) { return 'El mensaje debe tener entre 10 y 1000 caracteres.'; }
-        $recientes = (int)escalar("SELECT COUNT(*) FROM mensajes WHERE usuario_id = :u AND creado_en >= datetime('now', '-1 hour')",
+        $recientes = (int)escalar("SELECT COUNT(*) FROM mensajes WHERE usuario_id = :u AND creado_en >= DATE_SUB(NOW(), INTERVAL 1 HOUR)",
                                   [':u' => $usuarioId]);
         if ($recientes >= 5) { return 'Enviaste varios mensajes seguidos. Espera un rato antes de escribir otro.'; }
         ejecutar('INSERT INTO mensajes (usuario_id, tipo, asunto, mensaje) VALUES (:u, :t, :a, :m)',
                  [':u' => $usuarioId, ':t' => $tipo, ':a' => $asunto, ':m' => $texto]);
+        Auditoria::registrar('crear', 'mensaje', (int)db()->lastInsertId(), 'Envió un mensaje al administrador: «' . $asunto . '» (' . self::TIPOS[$tipo] . ')');
         return null;
     }
 
@@ -64,8 +65,11 @@ class Mensaje
     public static function responder(int $id, int $adminId, string $respuesta): ?string
     {
         if (mb_strlen($respuesta) < 2 || mb_strlen($respuesta) > 1000) { return 'La respuesta debe tener entre 2 y 1000 caracteres.'; }
+        $m = self::porId($id);
+        if (!$m) { return 'El mensaje no existe.'; }
         ejecutar("UPDATE mensajes SET respuesta = :r, respondido_por = :a, respondido_en = CURRENT_TIMESTAMP, estado = 'resuelto' WHERE id = :id",
                  [':r' => $respuesta, ':a' => $adminId, ':id' => $id]);
+        Auditoria::registrar('responder', 'mensaje', $id, 'Respondió el mensaje «' . $m['asunto'] . '» de ' . $m['autor']);
         return null;
     }
 }

@@ -15,41 +15,66 @@ class Clinica
         if ($catId > 0) {
             return consulta('SELECT s.*, c.nombre AS categoria_nombre FROM servicios_clinica s
                              LEFT JOIN categorias c ON c.id = s.categoria_id
-                             WHERE s.categoria_id IS NULL OR s.categoria_id = :c ORDER BY s.tipo, s.nombre', [':c' => $catId]);
+                             WHERE s.eliminado_en IS NULL AND (s.categoria_id IS NULL OR s.categoria_id = :c)
+                             ORDER BY s.tipo, s.nombre', [':c' => $catId]);
         }
         return consulta('SELECT s.*, c.nombre AS categoria_nombre FROM servicios_clinica s
-                         LEFT JOIN categorias c ON c.id = s.categoria_id ORDER BY s.tipo, s.nombre');
+                         LEFT JOIN categorias c ON c.id = s.categoria_id
+                         WHERE s.eliminado_en IS NULL ORDER BY s.tipo, s.nombre');
     }
 
-    public static function servicioPorId(int $id): ?array
+    public static function servicioPorId(int $id, bool $conEliminados = false): ?array
     {
-        return consulta_una('SELECT * FROM servicios_clinica WHERE id = :id', [':id' => $id]);
+        $extra = $conEliminados ? '' : ' AND eliminado_en IS NULL';
+        return consulta_una("SELECT * FROM servicios_clinica WHERE id = :id$extra", [':id' => $id]);
     }
 
     public static function guardarServicio(int $id, array $d): ?string
     {
         if ($d['nombre'] === '' || !isset(self::TIPOS[$d['tipo']])) { return 'Revisa el nombre y el tipo.'; }
+        if (mb_strlen($d['nombre']) > 120 || mb_strlen($d['frecuencia']) > 120) { return 'El nombre o la frecuencia son demasiado largos (máximo 120 caracteres).'; }
         $precio = $d['precio_ref'] === '' ? null : (is_numeric($d['precio_ref']) ? (float)$d['precio_ref'] : false);
         if ($precio === false) { return 'El precio de referencia no es válido.'; }
         $p = [':cli' => 1, ':cat' => $d['categoria_id'] ?: null, ':t' => $d['tipo'], ':n' => $d['nombre'],
               ':d' => $d['descripcion'], ':f' => $d['frecuencia'], ':pr' => $precio];
+        $campos = ['categoria_id' => $d['categoria_id'] ?: null, 'tipo' => $d['tipo'], 'nombre' => $d['nombre'],
+                   'descripcion' => $d['descripcion'], 'frecuencia' => $d['frecuencia'], 'precio_ref' => $precio];
         if ($id > 0) {
+            $antes = self::servicioPorId($id);
+            if (!$antes) { return 'Ese servicio no existe.'; }
             $p[':id'] = $id; unset($p[':cli']);
             ejecutar('UPDATE servicios_clinica SET categoria_id = :cat, tipo = :t, nombre = :n, descripcion = :d,
-                             frecuencia = :f, precio_ref = :pr WHERE id = :id', $p);
+                             frecuencia = :f, precio_ref = :pr WHERE id = :id AND eliminado_en IS NULL', $p);
+            $cambios = Auditoria::diff($antes, $campos, array_keys($campos));
+            if ($cambios) {
+                Auditoria::registrar('editar', 'servicio', $id, 'Editó el servicio «' . $antes['nombre'] . '»', $cambios[0], $cambios[1]);
+            }
         } else {
             ejecutar('INSERT INTO servicios_clinica (clinica_id, categoria_id, tipo, nombre, descripcion, frecuencia, precio_ref)
                       VALUES (:cli, :cat, :t, :n, :d, :f, :pr)', $p);
+            Auditoria::registrar('crear', 'servicio', (int)db()->lastInsertId(), 'Creó el servicio «' . $d['nombre'] . '»', null, $campos);
         }
         return null;
     }
 
+    /** BORRADO LÓGICO: el servicio deja de mostrarse pero queda en la base (las citas antiguas lo siguen citando). */
     public static function eliminarServicio(int $id): ?string
     {
-        if ((int)escalar('SELECT COUNT(*) FROM citas WHERE servicio_id = :id', [':id' => $id]) > 0) {
-            return 'Ese servicio ya tiene citas registradas; no se puede eliminar.';
-        }
-        ejecutar('DELETE FROM servicios_clinica WHERE id = :id', [':id' => $id]);
+        $s = self::servicioPorId($id);
+        if (!$s) { return 'Ese servicio no existe.'; }
+        $actor = usuario_actual();
+        ejecutar('UPDATE servicios_clinica SET eliminado_en = NOW(), eliminado_por = :u WHERE id = :id AND eliminado_en IS NULL',
+                 [':u' => $actor ? (int)$actor['id'] : null, ':id' => $id]);
+        Auditoria::registrar('eliminar', 'servicio', $id, 'Eliminó el servicio «' . $s['nombre'] . '»', $s, null);
+        return null;
+    }
+
+    public static function restaurarServicio(int $id): ?string
+    {
+        $s = self::servicioPorId($id, true);
+        if (!$s || $s['eliminado_en'] === null) { return 'Ese servicio no está en la papelera.'; }
+        ejecutar('UPDATE servicios_clinica SET eliminado_en = NULL, eliminado_por = NULL WHERE id = :id', [':id' => $id]);
+        Auditoria::registrar('restaurar', 'servicio', $id, 'Restauró el servicio «' . $s['nombre'] . '»', null, null);
         return null;
     }
 }
@@ -73,6 +98,7 @@ class MiMascota
     public static function crear(int $usuarioId, int $catId, string $nombre, string $raza, string $edad): ?string
     {
         if ($nombre === '' || $catId <= 0) { return 'Escribe el nombre y elige el tipo de mascota.'; }
+        if (mb_strlen($nombre) > 100 || mb_strlen($raza) > 100 || mb_strlen($edad) > 50) { return 'El nombre, la raza o la edad son demasiado largos.'; }
         ejecutar("INSERT INTO mis_mascotas (usuario_id, categoria_id, nombre, raza, edad, origen) VALUES (:u, :c, :n, :r, :e, 'propia')",
                  [':u' => $usuarioId, ':c' => $catId, ':n' => $nombre, ':r' => $raza, ':e' => $edad]);
         return null;
@@ -92,6 +118,8 @@ class Cita
         if (!$d || $d->format('Y-m-d') !== $fecha || $fecha < date('Y-m-d')) { return 'Elige una fecha válida (hoy o posterior).'; }
         ejecutar('INSERT INTO citas (usuario_id, mi_mascota_id, servicio_id, fecha_cita, nota) VALUES (:u, :m, :s, :f, :n)',
                  [':u' => $usuarioId, ':m' => $miMascotaId, ':s' => $servicioId, ':f' => $fecha, ':n' => mb_substr($nota, 0, 300)]);
+        Auditoria::registrar('crear', 'cita', (int)db()->lastInsertId(),
+            'Pidió cita de «' . $sv['nombre'] . '» para ' . $mm['nombre'] . ' el ' . $fecha);
         return null;
     }
 
@@ -115,7 +143,10 @@ class Cita
     public static function cambiarEstado(int $id, string $estado): void
     {
         if (in_array($estado, ['pendiente', 'confirmada', 'completada', 'cancelada'], true)) {
+            $antes = escalar('SELECT estado FROM citas WHERE id = :id', [':id' => $id]);
+            if ($antes === false || $antes === $estado) { return; }
             ejecutar('UPDATE citas SET estado = :e WHERE id = :id', [':e' => $estado, ':id' => $id]);
+            Auditoria::registrar('estado', 'cita', $id, "Cambió la cita #$id: $antes → $estado", ['estado' => $antes], ['estado' => $estado]);
         }
     }
 }

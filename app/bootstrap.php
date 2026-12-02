@@ -12,6 +12,11 @@ foreach (['/admin', '/api'] as $sub) {
 }
 define('BASE_URL', $dir . '/');
 
+// Cabeceras de seguridad básicas
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: SAMEORIGIN');
+header('Referrer-Policy: same-origin');
+
 session_set_cookie_params([
     'lifetime' => 0,
     'path'     => '/',
@@ -19,10 +24,12 @@ session_set_cookie_params([
     'samesite' => 'Lax',
     'secure'   => !empty($_SERVER['HTTPS']),
 ]);
+session_name('huellas_sid');   // nombre propio: en XAMPP varios proyectos comparten localhost
 session_start();
 
 require_once BASE_PATH . '/app/config/conexion.php';
+date_default_timezone_set(config()['zona_horaria']);
 require_once BASE_PATH . '/app/helpers.php';
-foreach (['Usuario', 'Mascota', 'Solicitud', 'Tienda', 'Clinica', 'Mensaje'] as $modelo) {
+foreach (['Auditoria', 'Usuario', 'Mascota', 'Solicitud', 'Tienda', 'Clinica', 'Mensaje'] as $modelo) {
     require_once BASE_PATH . "/app/models/$modelo.php";
 }

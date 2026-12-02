@@ -7,6 +7,7 @@ $enlaces = [
   ['clinica', 'clinica.php', 'fa-stethoscope', 'Clínica y citas', true],
   ['mensajes', 'mensajes.php', 'fa-envelope', 'Mensajes', true],
   ['usuarios', 'usuarios.php', 'fa-users-gear', 'Usuarios y permisos', true],
+  ['auditoria', 'auditoria.php', 'fa-clipboard-list', 'Auditoría y papelera', true],
 ];
 $nuevosMsg = $admin ? Mensaje::nuevos() : 0;
 ?>
