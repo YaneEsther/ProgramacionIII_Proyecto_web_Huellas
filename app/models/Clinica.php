@@ -81,9 +81,11 @@ class Clinica
 
 class MiMascota
 {
+    /** Salida: las mascotas del usuario (propias y adoptadas en Huellas). La foto propia manda; si no hay, se usa la de la ficha adoptada. */
     public static function deUsuario(int $usuarioId): array
     {
-        return consulta('SELECT mm.*, c.nombre AS categoria_nombre, m.imagen
+        return consulta('SELECT mm.id, mm.usuario_id, mm.categoria_id, mm.nombre, mm.raza, mm.edad, mm.origen, mm.mascota_id, mm.creado_en,
+                                c.nombre AS categoria_nombre, COALESCE(mm.imagen, m.imagen) AS imagen
                          FROM mis_mascotas mm
                          JOIN categorias c ON c.id = mm.categoria_id
                          LEFT JOIN mascotas m ON m.id = mm.mascota_id
@@ -95,12 +97,45 @@ class MiMascota
         return consulta_una('SELECT * FROM mis_mascotas WHERE id = :id AND usuario_id = :u', [':id' => $id, ':u' => $usuarioId]);
     }
 
-    public static function crear(int $usuarioId, int $catId, string $nombre, string $raza, string $edad): ?string
+    /** Valida los datos comunes de crear y editar. Salida: null si están bien o el texto del error. */
+    private static function validar(int $catId, string $nombre, string $raza, string $edad): ?string
     {
         if ($nombre === '' || $catId <= 0) { return 'Escribe el nombre y elige el tipo de mascota.'; }
         if (mb_strlen($nombre) > 100 || mb_strlen($raza) > 100 || mb_strlen($edad) > 50) { return 'El nombre, la raza o la edad son demasiado largos.'; }
-        ejecutar("INSERT INTO mis_mascotas (usuario_id, categoria_id, nombre, raza, edad, origen) VALUES (:u, :c, :n, :r, :e, 'propia')",
-                 [':u' => $usuarioId, ':c' => $catId, ':n' => $nombre, ':r' => $raza, ':e' => $edad]);
+        if ((int)escalar('SELECT COUNT(*) FROM categorias WHERE id = :c', [':c' => $catId]) === 0) { return 'Elige un tipo de mascota válido.'; }
+        return null;
+    }
+
+    /** Entradas: usuario, tipo, nombre, raza, edad y nombre del archivo de la foto (o null). Salida: null o error. */
+    public static function crear(int $usuarioId, int $catId, string $nombre, string $raza, string $edad, ?string $imagen = null): ?string
+    {
+        if ($error = self::validar($catId, $nombre, $raza, $edad)) { return $error; }
+        ejecutar("INSERT INTO mis_mascotas (usuario_id, categoria_id, nombre, raza, edad, origen, imagen) VALUES (:u, :c, :n, :r, :e, 'propia', :i)",
+                 [':u' => $usuarioId, ':c' => $catId, ':n' => $nombre, ':r' => $raza, ':e' => $edad, ':i' => $imagen]);
+        Auditoria::registrar('crear', 'mi_mascota', (int)db()->lastInsertId(), 'Agregó su mascota «' . $nombre . '»', null,
+                             ['nombre' => $nombre, 'categoria_id' => $catId, 'raza' => $raza, 'edad' => $edad]);
+        return null;
+    }
+
+    /**
+     * Corrige los datos de una mascota PROPIA del usuario (solo el dueño puede). La foto es opcional: si no se envía, se conserva.
+     * En una mascota adoptada en Huellas el tipo no se puede cambiar (es la especie real de la ficha).
+     */
+    public static function actualizar(int $id, int $usuarioId, int $catId, string $nombre, string $raza, string $edad, ?string $imagen = null): ?string
+    {
+        $mm = self::porId($id, $usuarioId);
+        if (!$mm) { return 'No encontramos esa mascota en tu perfil.'; }
+        if ($mm['origen'] === 'adoptada') { $catId = (int)$mm['categoria_id']; }
+        if ($error = self::validar($catId, $nombre, $raza, $edad)) { return $error; }
+        ejecutar('UPDATE mis_mascotas SET categoria_id = :c, nombre = :n, raza = :r, edad = :e, imagen = COALESCE(:i, imagen)
+                  WHERE id = :id AND usuario_id = :u',
+                 [':c' => $catId, ':n' => $nombre, ':r' => $raza, ':e' => $edad, ':i' => $imagen, ':id' => $id, ':u' => $usuarioId]);
+        $nuevo = ['categoria_id' => $catId, 'nombre' => $nombre, 'raza' => $raza, 'edad' => $edad];
+        if ($imagen) { $nuevo['imagen'] = $imagen; }
+        $cambios = Auditoria::diff($mm, $nuevo, array_keys($nuevo));
+        if ($cambios) {
+            Auditoria::registrar('editar', 'mi_mascota', $id, 'Editó su mascota «' . $mm['nombre'] . '»', $cambios[0], $cambios[1]);
+        }
         return null;
     }
 }

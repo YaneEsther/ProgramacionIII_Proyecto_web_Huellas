@@ -69,15 +69,19 @@
   }
 
   // ---------- Rellenar modales de edición: data-f-<campo> -> [name=<campo>] ----------
-  document.querySelectorAll('.js-editar').forEach(btn => btn.addEventListener('click', () => {
+  // Delegación de eventos: también funciona con botones que se crean después (p. ej. el catálogo dinámico).
+  document.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('.js-editar');
+    if (!btn) return;
     const modal = document.querySelector(btn.dataset.bsTarget);
+    if (!modal) return;
     Object.entries(btn.dataset).forEach(([k, val]) => {
       if (!/^f[A-Z]/.test(k)) return;
       const nombre = k.charAt(1).toLowerCase() + k.slice(2);
       const campo = modal.querySelector(`[name="${nombre}"]`);
       if (campo) campo.value = val;
     });
-  }));
+  });
 
   // ---------- Toast ----------
   const toast = (texto, tipo = 'success') => {
@@ -93,6 +97,77 @@
     el.addEventListener('hidden.bs.toast', () => el.remove());
     t.show();
   };
+
+  // ---------- Catálogo de inicio sin recargar la página ----------
+  // Filtrar por categoría, buscar y cambiar de página piden el HTML nuevo a api/catalogo.php con fetch()
+  // y lo colocan en #catalogo-dinamico. La página NO se recarga, así que la pantalla no sube al principio.
+  const catalogo = document.getElementById('catalogo-dinamico');
+  if (catalogo) {
+    const campoBuscar = document.getElementById('buscar-mascota');
+    const formBuscar = document.getElementById('form-buscar');
+    let numPeticion = 0;       // sirve para ignorar respuestas viejas si el usuario hace clic rápido
+    let temporizador = null;
+
+    const cargar = async (params, { historial = true, enfocarHref = null } = {}) => {
+      const mia = ++numPeticion;
+      catalogo.style.minHeight = catalogo.offsetHeight + 'px';   // mantiene la altura: evita saltos al cambiar el contenido
+      catalogo.classList.add('cargando');
+      catalogo.setAttribute('aria-busy', 'true');
+      try {
+        const qs = params.toString();
+        const resp = await fetch(catalogo.dataset.api + (qs ? '?' + qs : ''), { headers: { 'Accept': 'application/json' } });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const json = await resp.json();
+        if (mia !== numPeticion) return;                         // llegó una respuesta más nueva
+        catalogo.innerHTML = json.html;
+        catalogo.dataset.cat = String(json.cat);
+        catalogo.dataset.q = json.q;
+        if (campoBuscar && document.activeElement !== campoBuscar) campoBuscar.value = json.q;
+        const destino = location.pathname + (qs ? '?' + qs : '');
+        if (historial && destino !== location.pathname + location.search) history.pushState(null, '', destino);
+        if (enfocarHref) {                                       // el teclado conserva su lugar (sin mover la pantalla)
+          const nuevo = [...catalogo.querySelectorAll('a')].find(a => a.getAttribute('href') === enfocarHref);
+          if (nuevo) nuevo.focus({ preventScroll: true });
+        }
+      } catch (e) {
+        if (mia === numPeticion) toast('No se pudo actualizar el listado. Revisa tu conexión.', 'danger');
+      } finally {
+        if (mia === numPeticion) {
+          catalogo.style.minHeight = '';
+          catalogo.classList.remove('cargando');
+          catalogo.removeAttribute('aria-busy');
+        }
+      }
+    };
+
+    // Clic en las categorías y en la paginación
+    catalogo.addEventListener('click', (ev) => {
+      const a = ev.target.closest('a.filter-pill, a.page-link');
+      if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;   // Ctrl+clic abre otra pestaña como siempre
+      ev.preventDefault();
+      if (a.closest('.disabled, .active')) return;
+      cargar(new URL(a.href, location.href).searchParams, { enfocarHref: a.getAttribute('href') });
+    });
+
+    // Buscador: al enviar y también mientras se escribe (con una pequeña pausa)
+    const buscar = () => {
+      const p = new URLSearchParams();
+      if (catalogo.dataset.cat && catalogo.dataset.cat !== '0') p.set('cat', catalogo.dataset.cat);
+      const texto = campoBuscar ? campoBuscar.value.trim() : '';
+      if (texto) p.set('q', texto);
+      if (texto === (catalogo.dataset.q || '')) return;          // nada cambió
+      cargar(p);
+    };
+    formBuscar?.addEventListener('submit', (ev) => { ev.preventDefault(); clearTimeout(temporizador); buscar(); });
+    campoBuscar?.addEventListener('input', () => { clearTimeout(temporizador); temporizador = setTimeout(buscar, 400); });
+
+    // Botones Atrás / Adelante del navegador
+    window.addEventListener('popstate', () => {
+      const p = new URLSearchParams(location.search);
+      if (campoBuscar) campoBuscar.value = p.get('q') || '';
+      cargar(p, { historial: false });
+    });
+  }
 
   // ---------- Carrito con Fetch API ----------
   document.querySelectorAll('.js-add-cart').forEach(btn => btn.addEventListener('click', async () => {

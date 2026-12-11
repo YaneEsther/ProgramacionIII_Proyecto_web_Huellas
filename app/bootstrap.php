@@ -30,6 +30,6 @@ session_start();
 require_once BASE_PATH . '/app/config/conexion.php';
 date_default_timezone_set(config()['zona_horaria']);
 require_once BASE_PATH . '/app/helpers.php';
-foreach (['Auditoria', 'Usuario', 'Mascota', 'Solicitud', 'Tienda', 'Clinica', 'Mensaje'] as $modelo) {
+foreach (['Auditoria', 'Usuario', 'Mascota', 'Solicitud', 'Tienda', 'Clinica', 'Mensaje', 'Recuperacion'] as $modelo) {
     require_once BASE_PATH . "/app/models/$modelo.php";
 }

@@ -186,8 +186,8 @@ class Mascota
                 ejecutar("UPDATE solicitudes SET estado = 'aprobada' WHERE id = :s", [':s' => $solicitudId]);
             }
             if ($adoptanteId) {
-                ejecutar("INSERT INTO mis_mascotas (usuario_id, categoria_id, nombre, raza, edad, origen, mascota_id)
-                          SELECT :u, categoria_id, nombre, raza, edad, 'adoptada', id FROM mascotas WHERE id = :m",
+                ejecutar("INSERT INTO mis_mascotas (usuario_id, categoria_id, nombre, raza, edad, origen, mascota_id, imagen)
+                          SELECT :u, categoria_id, nombre, raza, edad, 'adoptada', id, imagen FROM mascotas WHERE id = :m",
                          [':u' => $adoptanteId, ':m' => $mascotaId]);
             }
             $quien = $nombre ?: 'un usuario registrado';

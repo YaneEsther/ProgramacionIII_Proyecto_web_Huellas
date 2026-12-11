@@ -135,6 +135,18 @@ class Usuario
         return null;
     }
 
+    /** Cambio de contraseña por el propio usuario: exige la contraseña actual. Salida: null si ok o texto de error. */
+    public static function cambiarPassword(int $id, string $actual, string $nueva): ?string
+    {
+        $fila = consulta_una('SELECT password_hash FROM usuarios WHERE id = :id AND eliminado_en IS NULL', [':id' => $id]);
+        if (!$fila || !password_verify($actual, $fila['password_hash'])) { return 'La contraseña actual no es correcta.'; }
+        if (strlen($nueva) < 8) { return 'La nueva contraseña debe tener al menos 8 caracteres.'; }
+        if ($nueva === $actual) { return 'La nueva contraseña debe ser distinta de la actual.'; }
+        ejecutar('UPDATE usuarios SET password_hash = :p WHERE id = :id', [':p' => password_hash($nueva, PASSWORD_BCRYPT), ':id' => $id]);
+        Auditoria::registrar('password', 'usuario', $id, 'Cambió su propia contraseña', null, null);
+        return null;
+    }
+
     public static function restablecerPassword(int $id, string $nueva): ?string
     {
         if (strlen($nueva) < 8) { return 'La contraseña debe tener al menos 8 caracteres.'; }

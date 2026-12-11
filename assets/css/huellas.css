@@ -163,3 +163,8 @@ a { color: var(--h-link); }
 .swatch { height: 70px; border-radius: 16px; border: 1px solid var(--h-border); }
 .disclaimer { background: var(--h-tag-blue-bg); color: var(--h-tag-blue); border-radius: 14px; padding: .8rem 1rem; font-size: .88rem; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+
+/* Catálogo dinámico: mientras llega la respuesta se atenúa un poco (sin mover nada de lugar) */
+#catalogo-dinamico { transition: opacity .15s ease; outline: none; }
+#catalogo-dinamico.cargando { opacity: .55; pointer-events: none; }

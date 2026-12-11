@@ -161,14 +161,16 @@ function guardar_imagen(string $campo, ?string &$error = null): ?string
  * Entradas: nombre de la vista (app/views/<nombre>.view.php), datos y layout ('publico' | 'admin').
  * La vista se captura y se inserta dentro del layout (cabecera, menú, tema claro/oscuro).
  */
-function render(string $vista, array $datos = [], string $layout = 'publico'): void
+function render(string $__vista, array $__datos = [], string $__layout = 'publico'): void
 {
-    extract($datos, EXTR_SKIP);
+    // Los parámetros llevan "__" para que no choquen con variables que los controladores pasan a la vista
+    // (antes, un dato llamado "vista" era ignorado en silencio por extract()).
+    extract($__datos, EXTR_SKIP);
     ob_start();
-    require BASE_PATH . "/app/views/$vista.view.php";
+    require BASE_PATH . "/app/views/$__vista.view.php";
     $contenido = ob_get_clean();
     $titulo = $titulo ?? 'Huellas';
-    require BASE_PATH . "/app/views/layout/$layout.layout.php";
+    require BASE_PATH . "/app/views/layout/$__layout.layout.php";
 }
 
 /** Ícono Font Awesome según la categoría de mascota/producto. */

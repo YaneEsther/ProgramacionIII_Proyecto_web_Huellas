@@ -17,14 +17,14 @@ if (es_post()) {
     redirigir('admin/auditoria.php?vista=papelera');
 }
 
-$vista = ($_GET['vista'] ?? '') === 'papelera' ? 'papelera' : 'historial';
+$pestana = ($_GET['vista'] ?? '') === 'papelera' ? 'papelera' : 'historial';
 $filtros = [];
 foreach (['entidad', 'accion', 'q', 'desde', 'hasta'] as $campo) {
     $filtros[$campo] = isset($_GET[$campo]) && is_string($_GET[$campo]) ? trim(mb_substr($_GET[$campo], 0, 60)) : '';
 }
 
 render('admin/auditoria', [
-    'titulo' => 'Auditoría', 'activo' => 'auditoria', 'vista' => $vista, 'f' => $filtros,
-    'res' => $vista === 'historial' ? Auditoria::listar($filtros, max(1, (int)($_GET['pagina'] ?? 1))) : null,
+    'titulo' => 'Auditoría', 'activo' => 'auditoria', 'pestana' => $pestana, 'f' => $filtros,
+    'res' => $pestana === 'historial' ? Auditoria::listar($filtros, max(1, (int)($_GET['pagina'] ?? 1))) : null,
     'papelera' => Auditoria::papelera(),
 ], 'admin');

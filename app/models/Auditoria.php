@@ -12,14 +12,14 @@ class Auditoria
 
     const ENTIDADES = [
         'mascota' => 'Mascotas', 'usuario' => 'Usuarios', 'producto' => 'Productos', 'servicio' => 'Servicios de la clínica',
-        'solicitud' => 'Solicitudes', 'pedido' => 'Pedidos', 'cita' => 'Citas', 'mensaje' => 'Mensajes', 'sesion' => 'Sesiones',
+        'solicitud' => 'Solicitudes', 'pedido' => 'Pedidos', 'cita' => 'Citas', 'mensaje' => 'Mensajes', 'sesion' => 'Sesiones', 'mi_mascota' => 'Mascotas personales',
     ];
 
     const ACCIONES = [
         'crear' => 'Creó', 'editar' => 'Editó', 'eliminar' => 'Eliminó', 'restaurar' => 'Restauró', 'adopcion' => 'Adopción',
         'aprobar' => 'Aprobó', 'rechazar' => 'Rechazó', 'estado' => 'Cambió estado', 'permisos' => 'Cambió permisos',
         'password' => 'Restableció contraseña', 'responder' => 'Respondió', 'login' => 'Inició sesión',
-        'login_fallido' => 'Intento fallido', 'logout' => 'Cerró sesión',
+        'login_fallido' => 'Intento fallido', 'logout' => 'Cerró sesión', 'recuperar' => 'Recuperó contraseña',
     ];
 
     /** Clase de etiqueta (pill) para cada acción. */
@@ -27,7 +27,7 @@ class Auditoria
     {
         $mapa = ['eliminar' => 'tag-bad', 'rechazar' => 'tag-bad', 'login_fallido' => 'tag-bad',
                  'crear' => 'tag-ok', 'restaurar' => 'tag-ok', 'adopcion' => 'tag-ok', 'aprobar' => 'tag-ok',
-                 'editar' => 'tag-blue', 'estado' => 'tag-blue', 'permisos' => 'tag-warn', 'password' => 'tag-warn'];
+                 'editar' => 'tag-blue', 'estado' => 'tag-blue', 'permisos' => 'tag-warn', 'password' => 'tag-warn', 'recuperar' => 'tag-warn'];
         return $mapa[$accion] ?? 'tag-muted';
     }
 
@@ -118,14 +118,37 @@ class Auditoria
         return consulta('SELECT id, usuario_nombre, accion, entidad, descripcion, creado_en FROM auditoria ORDER BY id DESC LIMIT :n', [':n' => $n]);
     }
 
-    /** Salida: intentos de inicio de sesión fallidos desde esta IP en los últimos 10 minutos (freno contra fuerza bruta). */
-    public static function fallosRecientes(): int
+    /** Salida: cuántas veces esta IP hizo esa acción en los últimos N minutos (frenos contra abuso). */
+    public static function eventosRecientes(string $accion, int $minutos): int
     {
         $ip = ip_cliente();
         if ($ip === null) { return 0; }
-        return (int)escalar("SELECT COUNT(*) FROM auditoria
-                             WHERE accion = 'login_fallido' AND ip = :ip AND creado_en >= DATE_SUB(NOW(), INTERVAL 10 MINUTE)",
-                            [':ip' => $ip]);
+        return (int)escalar('SELECT COUNT(*) FROM auditoria WHERE accion = :a AND ip = :ip AND creado_en >= DATE_SUB(NOW(), INTERVAL :m MINUTE)',
+                            [':a' => $accion, ':ip' => $ip, ':m' => $minutos]);
+    }
+
+    /** Salida: intentos de inicio de sesión fallidos desde esta IP en los últimos 10 minutos (freno contra fuerza bruta). */
+    public static function fallosRecientes(): int
+    {
+        return self::eventosRecientes('login_fallido', 10);
+    }
+
+    /**
+     * "Mi actividad": lo que ESTE usuario hizo en el sitio (solo lo suyo). Sin IP ni datos internos.
+     * Entradas: id del usuario, entidad opcional para filtrar, página. Salida: ['items','total','paginas','pagina'].
+     */
+    public static function deUsuario(int $usuarioId, string $entidad, int $pagina, int $porPagina = 10): array
+    {
+        $donde = "usuario_id = :u AND accion <> 'login_fallido'";
+        $p = [':u' => $usuarioId];
+        if (isset(self::ENTIDADES[$entidad])) { $donde .= ' AND entidad = :e'; $p[':e'] = $entidad; }
+        $total   = (int)escalar("SELECT COUNT(*) FROM auditoria WHERE $donde", $p);
+        $paginas = max(1, (int)ceil($total / $porPagina));
+        $pagina  = min(max(1, $pagina), $paginas);
+        $p[':limite'] = $porPagina;
+        $p[':salto']  = ($pagina - 1) * $porPagina;
+        $items = consulta("SELECT accion, entidad, descripcion, creado_en FROM auditoria WHERE $donde ORDER BY id DESC LIMIT :limite OFFSET :salto", $p);
+        return ['items' => $items, 'total' => $total, 'paginas' => $paginas, 'pagina' => $pagina];
     }
 
     /** Salida: todo lo que fue "eliminado" y se puede restaurar (mascotas, usuarios y servicios). */

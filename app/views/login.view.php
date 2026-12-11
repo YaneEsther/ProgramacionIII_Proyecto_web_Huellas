@@ -13,6 +13,7 @@
     <div class="input-icon"><i class="fa-solid fa-lock lead-icon"></i>
       <input class="form-control" type="password" id="password" name="password" placeholder="••••••••" autocomplete="current-password" required>
       <button type="button" class="toggle-pass" aria-label="Mostrar u ocultar contraseña"><i class="fa-solid fa-eye"></i></button></div>
+    <div class="text-end mt-1"><a class="small" href="<?= e(url('recuperar.php')) ?>">¿Olvidaste tu contraseña?</a></div>
   </div>
   <button class="btn btn-huellas w-100 mt-2" type="submit"><i class="fa-solid fa-right-to-bracket me-2"></i>Iniciar sesión</button>
 </form>

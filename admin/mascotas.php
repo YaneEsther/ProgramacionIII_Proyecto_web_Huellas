@@ -2,10 +2,6 @@
 require dirname(__DIR__) . '/app/bootstrap.php';
 $u = requiere_rol(['admin', 'editor']);
 
-/**
- * Entrada: referencia a $error. Salida: arreglo con los datos del formulario ya limpios.
- * Valida en el servidor (la validación JS es solo comodidad) y sube la foto si viene.
- */
 function datos_mascota(?string &$error): array
 {
     $cats = array_map('intval', array_column(Mascota::categorias(), 'id'));

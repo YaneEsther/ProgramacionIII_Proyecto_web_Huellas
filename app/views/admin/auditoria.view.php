@@ -1,6 +1,6 @@
 <?php
-$qs = function (array $extra = []) use ($f, $vista): string {
-    $q = array_filter(array_merge($f, ['vista' => $vista], $extra), fn($v) => $v !== '' && $v !== null);
+$qs = function (array $extra = []) use ($f, $pestana): string {
+    $q = array_filter(array_merge($f, ['vista' => $pestana], $extra), fn($v) => $v !== '' && $v !== null);
     return url('admin/auditoria.php') . ($q ? '?' . http_build_query($q) : '');
 };
 $totalPapelera = count($papelera['mascota']) + count($papelera['usuario']) + count($papelera['servicio']);
@@ -11,11 +11,11 @@ $totalPapelera = count($papelera['mascota']) + count($papelera['usuario']) + cou
 </div>
 
 <div class="d-flex flex-wrap gap-2 mb-4">
-  <a class="filter-pill <?= $vista === 'historial' ? 'active' : '' ?>" href="<?= e(url('admin/auditoria.php')) ?>"><i class="fa-solid fa-clipboard-list me-1"></i>Historial</a>
-  <a class="filter-pill <?= $vista === 'papelera' ? 'active' : '' ?>" href="<?= e(url('admin/auditoria.php?vista=papelera')) ?>"><i class="fa-solid fa-trash-can-arrow-up me-1"></i>Papelera (<?= (int)$totalPapelera ?>)</a>
+  <a class="filter-pill <?= $pestana === 'historial' ? 'active' : '' ?>" href="<?= e(url('admin/auditoria.php')) ?>"><i class="fa-solid fa-clipboard-list me-1"></i>Historial</a>
+  <a class="filter-pill <?= $pestana === 'papelera' ? 'active' : '' ?>" href="<?= e(url('admin/auditoria.php?vista=papelera')) ?>"><i class="fa-solid fa-trash-can-arrow-up me-1"></i>Papelera (<?= (int)$totalPapelera ?>)</a>
 </div>
 
-<?php if ($vista === 'historial'): ?>
+<?php if ($pestana === 'historial'): ?>
   <form method="GET" class="h-card pad mb-3">
     <div class="row g-2 align-items-end">
       <div class="col-6 col-lg-2"><label class="form-label small mb-1" for="f_ent">Sobre qué</label>

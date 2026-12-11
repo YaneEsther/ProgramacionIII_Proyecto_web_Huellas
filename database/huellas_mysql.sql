@@ -2,6 +2,15 @@
 --  HUELLAS · Base de datos para XAMPP (MariaDB / MySQL)
 --  Proyecto Final · Lenguaje de Programación III
 --
+--  CÓMO IMPORTARLA (XAMPP):
+--    1) Abre el Panel de XAMPP y enciende Apache y MySQL.
+--    2) Entra a http://localhost/phpmyadmin  ->  pestaña "Importar".
+--    3) Elige este archivo (huellas_mysql.sql) y pulsa "Importar".
+--       (El propio archivo crea la base de datos `huellas`.)
+--
+--  ⚠ Este script BORRA y vuelve a crear las tablas de `huellas`.
+--    Si ya tienes datos que quieres conservar, haz un respaldo antes.
+--
 --  REGLA DE NEGOCIO: nada se borra de verdad.
 --    · mascotas, usuarios y servicios_clinica usan "borrado lógico"
 --      (columnas eliminado_en / eliminado_por).
@@ -14,7 +23,7 @@ CREATE DATABASE IF NOT EXISTS `huellas` CHARACTER SET utf8mb4 COLLATE utf8mb4_un
 USE `huellas`;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS `auditoria`, `citas`, `pedido_items`, `pedidos`, `mensajes`, `productos`,
+DROP TABLE IF EXISTS `password_resets`, `auditoria`, `citas`, `pedido_items`, `pedidos`, `mensajes`, `productos`,
   `servicios_clinica`, `clinicas`, `mis_mascotas`, `adopciones`, `solicitudes`, `mascotas`, `usuarios`, `categorias`;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -106,6 +115,7 @@ CREATE TABLE `mis_mascotas` (
   `nombre`       VARCHAR(100) NOT NULL,
   `raza`         VARCHAR(100) NULL,
   `edad`         VARCHAR(50)  NULL,
+  `imagen`       VARCHAR(120) NULL COMMENT 'foto propia; si es NULL y es adoptada, se usa la de la ficha',
   `origen`       ENUM('adoptada','propia') NOT NULL DEFAULT 'propia',
   `mascota_id`   INT NULL,
   `creado_en`    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -222,6 +232,22 @@ CREATE TABLE `mensajes` (
   KEY `idx_mensajes_estado` (`estado`),
   CONSTRAINT `fk_mensajes_usuario`    FOREIGN KEY (`usuario_id`)     REFERENCES `usuarios` (`id`),
   CONSTRAINT `fk_mensajes_respondido` FOREIGN KEY (`respondido_por`) REFERENCES `usuarios` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------- recuperación de contraseña
+-- Solo se guarda el HASH (sha256) del enlace: quien viera la tabla no podría usarlo.
+CREATE TABLE `password_resets` (
+  `id`         INT NOT NULL AUTO_INCREMENT,
+  `usuario_id` INT NOT NULL,
+  `token_hash` CHAR(64) NOT NULL,
+  `expira_en`  DATETIME NOT NULL,
+  `usado_en`   DATETIME NULL DEFAULT NULL,
+  `ip`         VARCHAR(45) NULL,
+  `creado_en`  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_password_resets_token` (`token_hash`),
+  KEY `idx_password_resets_usuario` (`usuario_id`, `usado_en`),
+  CONSTRAINT `fk_password_resets_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------- auditoría
@@ -348,7 +374,21 @@ VALUES ('sistema', 'sistema', 'Base de datos creada e importada en MariaDB/MySQL
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ============================================================================
+--  La auditoría es de solo agregar: ni la web ni un UPDATE/DELETE accidental
+--  pueden alterarla. (Déjalo al final del archivo.)
+-- ============================================================================
 CREATE TRIGGER `auditoria_no_update` BEFORE UPDATE ON `auditoria`
   FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La auditoria es de solo lectura: no se puede modificar.';
 CREATE TRIGGER `auditoria_no_delete` BEFORE DELETE ON `auditoria`
   FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La auditoria es de solo lectura: no se puede borrar.';
+
+-- ----------------------------------------------------------------------------
+--  OPCIONAL (más seguro): usar un usuario propio en lugar de root.
+--  Ejecútalo en phpMyAdmin > SQL y luego cambia usuario/clave en
+--  app/config/config.php
+--
+--    CREATE USER 'huellas_app'@'localhost' IDENTIFIED BY 'cambia_esta_clave';
+--    GRANT SELECT, INSERT, UPDATE, DELETE ON huellas.* TO 'huellas_app'@'localhost';
+--    REVOKE UPDATE, DELETE ON huellas.auditoria FROM 'huellas_app'@'localhost';
+--    FLUSH PRIVILEGES;
+-- ----------------------------------------------------------------------------
